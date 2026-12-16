@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register | MediStock</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<div class="auth-page">
+    <div class="auth-split">
+        <aside class="auth-showcase">
+            <div class="auth-showcase-brand">
+                <div class="auth-showcase-icon" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+                        <path d="M12 5v14M5 12h14"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1>MediStock</h1>
+                    <div class="auth-showcase-sub">Smart Medical Inventory Management System</div>
+                </div>
+            </div>
+
+            <div class="auth-showcase-body">
+                <h2>Set up your pharmacy inventory workspace in seconds.</h2>
+                <p>Track batches, prevent expired dispensations, and maintain an accurate stock audit log for clinical evaluations.</p>
+                <ul class="auth-feature-list">
+                    <li><span class="auth-feature-check">✓</span> Custom expiry &amp; reorder thresholds</li>
+                    <li><span class="auth-feature-check">✓</span> Interactive category &amp; stock analytics</li>
+                    <li><span class="auth-feature-check">✓</span> Automated stock movement tracking</li>
+                    <li><span class="auth-feature-check">✓</span> Downloadable JSON backups &amp; PDF reports</li>
+                </ul>
+            </div>
+
+            <div class="auth-showcase-foot">
+                Your inventory records remain private to your administrator account
+            </div>
+        </aside>
+
+        <div class="auth-card">
+            <div class="auth-brand-mobile">
+                <div class="brand-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                        <path d="M12 5v14M5 12h14"/>
+                    </svg>
+                </div>
+                <div class="auth-brand-text">
+                    <h1>MediStock</h1>
+                    <span>Smart Medical Inventory Management System</span>
+                </div>
+            </div>
+
+            <div class="auth-header">
+                <h2>Create Administrator Account</h2>
+                <p>Register to manage your pharmacy or clinic inventory.</p>
+            </div>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="flash-stack">
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ category if category in ['success', 'error', 'danger', 'warning'] else 'success' }}" role="alert">
+                                <span>{{ message }}</span>
+                                <button type="button" class="alert-close" data-dismiss-alert aria-label="Dismiss">&times;</button>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+
+            <form method="POST" action="{{ url_for('register') }}" class="auth-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <div class="form-group">
+                    <label for="full_name">Full Name</label>
+                    <input type="text" id="full_name" name="full_name" value="{{ form_data.full_name }}" placeholder="Dr. Ayesha Khan" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="username">Username</label>
+                    <input type="text" id="username" name="username" value="{{ form_data.username }}" placeholder="ayesha_admin" minlength="3" maxlength="30" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="email">Email Address</label>
+                    <input type="email" id="email" name="email" value="{{ form_data.email }}" placeholder="ayesha@clinic.com" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <div class="password-field">
+                        <input type="password" id="password" name="password" placeholder="Min. 8 chars with letters &amp; numbers" minlength="8" autocomplete="new-password" required>
+                        <button type="button" class="toggle-pw-btn" data-toggle-password="password" aria-label="Show password">Show</button>
+                    </div>
+                    <span class="form-help">At least 8 characters, including letters and numbers.</span>
+                </div>
+
+                <div class="form-group">
+                    <label for="confirm_password">Confirm Password</label>
+                    <div class="password-field">
+                        <input type="password" id="confirm_password" name="confirm_password" placeholder="Re-enter password" minlength="8" autocomplete="new-password" required>
+                        <button type="button" class="toggle-pw-btn" data-toggle-password="confirm_password" aria-label="Show password">Show</button>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="width:100%; padding:11px;">Create Account</button>
+            </form>
+
+            <p class="auth-footer">
+                Already have an account?
+                <a href="{{ url_for('login') }}">Back to Login</a>
+            </p>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

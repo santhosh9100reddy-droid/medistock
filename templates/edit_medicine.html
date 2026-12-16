@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Medicine{% endblock %}
+{% block page_title %}Edit Medicine{% endblock %}
+{% block breadcrumbs %}
+<a href="{{ url_for('dashboard') }}">Dashboard</a>
+<span>/</span>
+<span>Edit #{{ medicine.id }}</span>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h2>Edit Medicine: {{ medicine.name }}</h2>
+        <p>Update medicine details or adjust stock quantity with automatic audit logging.</p>
+    </div>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Back to Dashboard</a>
+</div>
+
+<section class="card form-card">
+    <form method="POST" action="{{ url_for('edit_medicine', medicine_id=medicine.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="name">Medicine Name *</label>
+                <input type="text" id="name" name="name" value="{{ medicine.name }}" maxlength="120" required>
+            </div>
+
+            <div class="form-group">
+                <label for="category">Category *</label>
+                <select id="category" name="category" required>
+                    {% for cat in categories %}
+                        <option value="{{ cat }}" {% if medicine.category == cat %}selected{% endif %}>{{ cat }}</option>
+                    {% endfor %}
+                    {% if medicine.category not in categories %}
+                        <option value="{{ medicine.category }}" selected>{{ medicine.category }}</option>
+                    {% endif %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="manufacturer">Manufacturer</label>
+                <input type="text" id="manufacturer" name="manufacturer" value="{{ medicine.manufacturer or '' }}" maxlength="120">
+            </div>
+
+            <div class="form-group">
+                <label for="batch_number">Batch Number *</label>
+                <input type="text" id="batch_number" name="batch_number" value="{{ medicine.batch_number }}" maxlength="60" required>
+            </div>
+
+            <div class="form-group">
+                <label for="quantity">Quantity *</label>
+                <input type="number" id="quantity" name="quantity" value="{{ medicine.quantity }}" min="0" required>
+            </div>
+
+            <div class="form-group">
+                <label for="unit">Unit / Packaging</label>
+                <select id="unit" name="unit">
+                    {% for u in units %}
+                        <option value="{{ u }}" {% if (medicine.unit or 'Units') == u %}selected{% endif %}>{{ u }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="reorder_level">Reorder Level *</label>
+                <input type="number" id="reorder_level" name="reorder_level" value="{{ medicine.reorder_level }}" min="0" required>
+            </div>
+
+            <div class="form-group">
+                <label for="unit_price">Unit Price (₹)</label>
+                <input type="number" id="unit_price" name="unit_price" value="{{ medicine.unit_price }}" min="0" step="0.01">
+            </div>
+
+            <div class="form-group">
+                <label for="storage_location">Storage Location / Shelf</label>
+                <input type="text" id="storage_location" name="storage_location" value="{{ medicine.storage_location or '' }}" maxlength="80">
+            </div>
+
+            <div class="form-group">
+                <label for="manufacturing_date">Manufacturing Date</label>
+                <input type="date" id="manufacturing_date" name="manufacturing_date" value="{{ medicine.manufacturing_date or '' }}">
+            </div>
+
+            <div class="form-group">
+                <label for="expiry_date">Expiry Date *</label>
+                <input type="date" id="expiry_date" name="expiry_date" value="{{ medicine.expiry_date }}" required>
+            </div>
+
+            <div class="form-group">
+                <label for="movement_type">Stock Movement Classification</label>
+                <select id="movement_type" name="movement_type">
+                    <option value="auto">Auto-detect (Added / Removed)</option>
+                    <option value="Stock Added">Stock Added</option>
+                    <option value="Stock Removed">Stock Removed</option>
+                    <option value="Stock Adjustment">Stock Adjustment</option>
+                </select>
+                <span class="form-help">Recorded in Stock Movement History if quantity changes.</span>
+            </div>
+
+            <div class="form-group full-width">
+                <label for="notes">Adjustment / Audit Notes</label>
+                <input type="text" id="notes" name="notes" value="{{ notes or '' }}" placeholder="Optional reason for stock change (e.g., Restocked from supplier, Damaged units removed)">
+            </div>
+
+            <div class="form-group full-width">
+                <label for="description">Description / Storage Notes</label>
+                <textarea id="description" name="description" rows="3">{{ medicine.description or '' }}</textarea>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Save Changes</button>
+            <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

@@ -1,0 +1,8 @@
+Flask>=3.0.0
+Flask-Login>=0.6.3
+Flask-WTF>=1.2.1
+Werkzeug>=3.0.0
+python-dotenv>=1.0.0
+reportlab>=4.0.0
+boto3>=1.34.0
+pytest>=8.0.0

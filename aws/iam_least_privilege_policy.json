@@ -1,0 +1,54 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "MediStockDynamoDBAccess",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:Query",
+        "dynamodb:Scan",
+        "dynamodb:DescribeTable"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:*:*:table/medistock_users",
+        "arn:aws:dynamodb:*:*:table/medistock_medicines",
+        "arn:aws:dynamodb:*:*:table/medistock_stock_movements"
+      ]
+    },
+    {
+      "Sid": "MediStockS3BackupAccess",
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject",
+        "s3:GetObject",
+        "s3:ListBucket"
+      ],
+      "Resource": [
+        "arn:aws:s3:::YOUR_MEDISTOCK_BUCKET",
+        "arn:aws:s3:::YOUR_MEDISTOCK_BUCKET/*"
+      ]
+    },
+    {
+      "Sid": "MediStockSNSAlertAccess",
+      "Effect": "Allow",
+      "Action": [
+        "sns:Publish"
+      ],
+      "Resource": "arn:aws:sns:*:*:medistock-inventory-alerts"
+    },
+    {
+      "Sid": "MediStockCloudWatchLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": "arn:aws:logs:*:*:log-group:/aws/medistock/*"
+    }
+  ]
+}

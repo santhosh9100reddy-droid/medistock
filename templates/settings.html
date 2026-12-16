@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+
+{% block title %}Settings{% endblock %}
+{% block page_title %}Account &amp; Cloud Settings{% endblock %}
+{% block breadcrumbs %}
+<a href="{{ url_for('dashboard') }}">Dashboard</a>
+<span>/</span>
+<span>Settings</span>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h2>Inventory Monitoring &amp; AWS Cloud Settings</h2>
+        <p>Configure threshold defaults and manage Free-Tier AWS integrations (DynamoDB, S3, SNS, Lambda, EC2).</p>
+    </div>
+    <a href="{{ url_for('profile') }}" class="btn btn-secondary">Administrator Profile</a>
+</div>
+
+<section class="overview-grid" style="margin-bottom:22px;">
+    <div class="card" style="margin-bottom:0;">
+        <div class="card-header">
+            <div>
+                <h3>Alert &amp; Stock Thresholds</h3>
+                <p>Changes apply immediately to Dashboard and Reports calculations</p>
+            </div>
+        </div>
+
+        <form method="POST" action="{{ url_for('settings') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="form-grid" style="grid-template-columns:1fr;">
+                <div class="form-group">
+                    <label for="expiry_warning_days">Expiry Warning Window (Days)</label>
+                    <input type="number" id="expiry_warning_days" name="expiry_warning_days" value="{{ user.expiry_warning_days }}" min="1" max="365" required>
+                    <span class="form-help">Medicines expiring within this many days are flagged as "Expiring Soon" (default: 30 days).</span>
+                </div>
+
+                <div class="form-group">
+                    <label for="default_reorder_level">Default Reorder Level (Units)</label>
+                    <input type="number" id="default_reorder_level" name="default_reorder_level" value="{{ user.default_reorder_level }}" min="0" max="10000" required>
+                    <span class="form-help">Pre-filled reorder threshold when adding new medicines (default: 10 units).</span>
+                </div>
+
+                <div class="form-group">
+                    <label class="checkbox-label" style="font-weight:600; color:var(--text-main);">
+                        <input type="checkbox" name="auto_email_alerts" {% if user.auto_email_alerts %}checked{% endif %}>
+                        <span>Enable automatic daily email / SNS inventory alerts</span>
+                    </label>
+                    <span class="form-help">
+                        Automatically dispatches a daily digest when low-stock or expiring medicines exist.
+                        {% if user.last_alert_sent_at %}Last sent: {{ user.last_alert_sent_at }}.{% endif %}
+                    </span>
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Save Settings</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="card" style="margin-bottom:0;">
+        <div class="card-header">
+            <div>
+                <h3>System &amp; Local Backup</h3>
+                <p>Active configuration for this MediStock instance</p>
+            </div>
+        </div>
+
+        <div class="list-stack">
+            <div class="list-item">
+                <div class="list-item-main">
+                    <strong>Account Identity</strong>
+                    <span>{{ user.full_name or user.username }} ({{ user.email }})</span>
+                </div>
+                <span class="badge badge-success">Active</span>
+            </div>
+
+            <div class="list-item">
+                <div class="list-item-main">
+                    <strong>Session &amp; CSRF Protection</strong>
+                    <span>Flask-Login strong protection + CSRF token verification enabled</span>
+                </div>
+                <span class="badge badge-success">Enabled</span>
+            </div>
+
+            <div class="list-item">
+                <div class="list-item-main">
+                    <strong>Active Storage Engine</strong>
+                    <span>{{ 'Amazon DynamoDB (Cloud NoSQL)' if aws_status.dynamodb_configured else 'Local SQLite (Zero-Cost Local)' }}</span>
+                </div>
+                <span class="badge {% if aws_status.dynamodb_configured %}badge-success{% else %}badge-neutral{% endif %}">
+                    {{ aws_status.storage_backend | upper }}
+                </span>
+            </div>
+
+            <div class="list-item">
+                <div class="list-item-main">
+                    <strong>Inventory &amp; Audit Data Backup</strong>
+                    <span>Download a complete JSON snapshot of your medicines and stock history</span>
+                </div>
+                <a href="{{ url_for('export_backup_json') }}" class="btn btn-soft btn-sm">Download JSON</a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- AWS Free-Tier Services Integration Panel -->
+<section class="card">
+    <div class="card-header">
+        <div>
+            <h3>AWS Free-Tier Services Integration</h3>
+            <p>Region: <strong>{{ aws_status.region }}</strong> · Configured via environment variables / IAM Role (no hardcoded credentials)</p>
+        </div>
+        <span class="badge badge-neutral">SAM / CloudFormation Ready</span>
+    </div>
+
+    <div class="overview-grid">
+        <div class="list-stack">
+            <div class="list-item">
+                <div class="list-item-main">
+                    <strong>Amazon DynamoDB</strong>
+                    <span>Tables: {{ aws_status.dynamodb_tables.users }}, {{ aws_status.dynamodb_tables.medicines }}, {{ aws_status.dynamodb_tables.movements }}</span>
+                </div>
+                <span class="badge {% if aws_status.dynamodb_configured %}badge-success{% else %}badge-neutral{% endif %}">
+                    {{ 'Active' if aws_status.dynamodb_configured else 'Standby (SQLite)' }}
+                </span>
+            </div>
+
+            <div class="list-item">
+                <div class="list-item-main">
+                    <strong>Amazon S3 Encrypted Backups</strong>
+                    <span>{{ aws_status.s3_bucket if aws_status.s3_configured else 'Set S3_BACKUP_BUCKET in .env to enable cloud sync' }}</span>
+                </div>
+                <form method="POST" action="{{ url_for('aws_sync_backup') }}" style="margin:0;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-soft btn-sm">Sync to S3</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="list-stack">
+            <div class="list-item">
+                <div class="list-item-main">
+                    <strong>Alert Delivery (Amazon SNS / SMTP Email)</strong>
+                    <span>
+                        {% if aws_status.sns_configured %}
+                            Amazon SNS: {{ aws_status.sns_topic_arn }}
+                        {% elif smtp_configured %}
+                            Local SMTP Email Configured (ready to send to {{ user.email }})
+                        {% else %}
+                            Add EMAIL_ADDRESS &amp; EMAIL_APP_PASSWORD (Gmail App Password) or SNS_TOPIC_ARN in .env
+                        {% endif %}
+                    </span>
+                </div>
+                <form method="POST" action="{{ url_for('aws_send_alerts') }}" style="margin:0;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-soft btn-sm">Send Alert Digest</button>
+                </form>
+            </div>
+
+            <div class="list-item">
+                <div class="list-item-main">
+                    <strong>AWS Lambda + EventBridge + EC2 + IAM</strong>
+                    <span>Serverless daily scanner (aws/lambda_expiry_monitor.py), SAM stack (aws/template.yaml), &amp; EC2 systemd/Nginx deploy</span>
+                </div>
+                <span class="badge badge-success">Templates Ready</span>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

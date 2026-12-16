@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block title %}Add Medicine{% endblock %}
+{% block page_title %}Add New Medicine{% endblock %}
+{% block breadcrumbs %}
+<a href="{{ url_for('dashboard') }}">Dashboard</a>
+<span>/</span>
+<span>Add Medicine</span>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h2>Add New Medicine</h2>
+        <p>Register a new medicine batch into MediStock inventory.</p>
+    </div>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Back to Dashboard</a>
+</div>
+
+<section class="card form-card">
+    <form method="POST" action="{{ url_for('add_medicine') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="name">Medicine Name *</label>
+                <input type="text" id="name" name="name" value="{{ form_data.name }}" placeholder="e.g., Paracetamol 500mg" maxlength="120" required>
+            </div>
+
+            <div class="form-group">
+                <label for="category">Category *</label>
+                <select id="category" name="category" required>
+                    {% for cat in categories %}
+                        <option value="{{ cat }}" {% if form_data.category == cat %}selected{% endif %}>{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="manufacturer">Manufacturer</label>
+                <input type="text" id="manufacturer" name="manufacturer" value="{{ form_data.manufacturer }}" placeholder="e.g., Cipla Ltd." maxlength="120">
+            </div>
+
+            <div class="form-group">
+                <label for="batch_number">Batch Number *</label>
+                <input type="text" id="batch_number" name="batch_number" value="{{ form_data.batch_number }}" placeholder="e.g., PCM-2026-01" maxlength="60" required>
+            </div>
+
+            <div class="form-group">
+                <label for="quantity">Initial Quantity *</label>
+                <input type="number" id="quantity" name="quantity" value="{{ form_data.quantity }}" min="0" required>
+            </div>
+
+            <div class="form-group">
+                <label for="unit">Unit / Packaging</label>
+                <select id="unit" name="unit">
+                    {% for u in units %}
+                        <option value="{{ u }}" {% if form_data.unit == u %}selected{% endif %}>{{ u }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="reorder_level">Reorder Level *</label>
+                <input type="number" id="reorder_level" name="reorder_level" value="{{ form_data.reorder_level }}" min="0" required>
+                <span class="form-help">Low-stock warning triggers when quantity is at or below this number.</span>
+            </div>
+
+            <div class="form-group">
+                <label for="unit_price">Unit Price (₹)</label>
+                <input type="number" id="unit_price" name="unit_price" value="{{ form_data.unit_price }}" min="0" step="0.01">
+            </div>
+
+            <div class="form-group">
+                <label for="storage_location">Storage Location / Shelf</label>
+                <input type="text" id="storage_location" name="storage_location" value="{{ form_data.storage_location }}" placeholder="e.g., Shelf A-2, Cold Room" maxlength="80">
+            </div>
+
+            <div class="form-group">
+                <label for="manufacturing_date">Manufacturing Date</label>
+                <input type="date" id="manufacturing_date" name="manufacturing_date" value="{{ form_data.manufacturing_date }}">
+            </div>
+
+            <div class="form-group">
+                <label for="expiry_date">Expiry Date *</label>
+                <input type="date" id="expiry_date" name="expiry_date" value="{{ form_data.expiry_date }}" required>
+            </div>
+
+            <div class="form-group full-width">
+                <label for="description">Description / Storage Notes</label>
+                <textarea id="description" name="description" rows="3" placeholder="Dosage details, storage instructions, or supplier notes...">{{ form_data.description }}</textarea>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Save Medicine</button>
+            <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

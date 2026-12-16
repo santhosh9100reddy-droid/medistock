@@ -1,0 +1,423 @@
+{% extends "base.html" %}
+
+{% block title %}Reports & Analytics{% endblock %}
+{% block page_title %}Reports &amp; Analytics{% endblock %}
+{% block breadcrumbs %}
+<a href="{{ url_for('dashboard') }}">Dashboard</a>
+<span>/</span>
+<span>Reports &amp; Analytics</span>
+{% endblock %}
+
+{% block topbar_actions %}
+<button type="button" onclick="window.print()" class="btn btn-secondary btn-sm">Print Report</button>
+<a href="{{ url_for('export_csv', report='inventory') }}" class="btn btn-secondary btn-sm">Export CSV</a>
+<a href="{{ url_for('export_pdf', report='inventory') }}" class="btn btn-primary btn-sm">Export PDF</a>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h2>Inventory Reports &amp; Analytics</h2>
+        <p>Live database analytics across stock status, categories, expiry windows ({{ warning_days }} days), and movements.</p>
+    </div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button type="button" onclick="window.print()" class="btn btn-secondary">Print Report</button>
+        <a href="{{ url_for('export_csv', report='inventory') }}" class="btn btn-secondary">Export Inventory CSV</a>
+        <a href="{{ url_for('export_pdf', report='inventory') }}" class="btn btn-primary">Export Inventory PDF</a>
+    </div>
+</div>
+
+<!-- 1. Total Inventory Summary -->
+<section class="stats-grid stats-grid-4">
+    <div class="stat-card">
+        <div class="stat-top"><span class="stat-label">Total Medicines</span></div>
+        <div class="stat-value">{{ total_medicines }}</div>
+        <span class="stat-note">Total inventory value: ₹{{ "%.2f"|format(total_value) }}</span>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-top"><span class="stat-label">Total Stock Units</span></div>
+        <div class="stat-value">{{ total_stock }}</div>
+        <span class="stat-note success">In Stock: {{ in_stock_count }} items</span>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-top"><span class="stat-label">Low &amp; Out of Stock</span></div>
+        <div class="stat-value">{{ low_stock_count + out_of_stock_count }}</div>
+        <span class="stat-note warning">Low: {{ low_stock_count }} · Out: {{ out_of_stock_count }}</span>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-top"><span class="stat-label">Expiry Risk</span></div>
+        <div class="stat-value">{{ expiring_soon_count + expired_count }}</div>
+        <span class="stat-note danger">Expiring: {{ expiring_soon_count }} · Expired: {{ expired_count }}</span>
+    </div>
+</section>
+
+<!-- Visual Analytics Charts -->
+<section class="charts-grid">
+    <div class="card" style="margin-bottom:0;">
+        <div class="card-header">
+            <div>
+                <h3>Category-wise Inventory Analytics</h3>
+                <p>Total units per medicine category</p>
+            </div>
+        </div>
+        {% if category_labels %}
+            <div class="chart-box">
+                <canvas id="reportCategoryChart"></canvas>
+            </div>
+        {% else %}
+            <div class="empty-state">No category data available yet.</div>
+        {% endif %}
+    </div>
+
+    <div class="card" style="margin-bottom:0;">
+        <div class="card-header">
+            <div>
+                <h3>Expiry Status Breakdown</h3>
+                <p>Valid vs Expiring Soon vs Expired</p>
+            </div>
+        </div>
+        {% if total_medicines > 0 %}
+            <div class="chart-box">
+                <canvas id="reportExpiryChart"></canvas>
+            </div>
+        {% else %}
+            <div class="empty-state">No expiry data available yet.</div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- 2. Category-wise Inventory Report -->
+<section class="card">
+    <div class="card-header">
+        <div>
+            <h3>Category-wise Inventory Report</h3>
+            <p>Medicines, stock units, and valuation grouped by category</p>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>Category</th>
+                    <th>Medicine Records</th>
+                    <th>Total Units</th>
+                    <th>Total Valuation</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in category_stock %}
+                <tr>
+                    <td><strong>{{ row.category }}</strong></td>
+                    <td>{{ row.medicine_count }}</td>
+                    <td>{{ row.total_quantity }}</td>
+                    <td>₹{{ "%.2f"|format(row.total_value) }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="4" class="empty-state">No category records available.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- 3. Low-Stock Report -->
+<section class="card">
+    <div class="card-header">
+        <div>
+            <h3>Low-Stock &amp; Restock Order Report</h3>
+            <p>Items requiring replenishment · Estimated restock cost: <strong>₹{{ "%.2f"|format(total_restock_cost) }}</strong></p>
+        </div>
+        <div style="display:flex; gap:8px;">
+            <a href="{{ url_for('export_csv', report='low_stock') }}" class="btn btn-secondary btn-sm">CSV</a>
+            <a href="{{ url_for('export_pdf', report='low_stock') }}" class="btn btn-secondary btn-sm">PDF</a>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>Medicine Name</th>
+                    <th>Batch</th>
+                    <th>Category</th>
+                    <th>Current Qty</th>
+                    <th>Reorder Level</th>
+                    <th>Status</th>
+                    <th>Suggested Restock</th>
+                    <th>Est. Cost</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for med in low_and_out %}
+                <tr>
+                    <td><strong>{{ med.name }}</strong></td>
+                    <td>{{ med.batch_number }}</td>
+                    <td>{{ med.category }}</td>
+                    <td>{{ med.quantity }} {{ med.unit or "Units" }}</td>
+                    <td>{{ med.reorder_level }}</td>
+                    <td>
+                        <span class="badge {% if med.stock_key == 'out_of_stock' %}badge-danger{% else %}badge-warning{% endif %}">
+                            {{ med.stock_status }}
+                        </span>
+                    </td>
+                    <td>+{{ med.suggested_replenishment }}</td>
+                    <td>₹{{ "%.2f"|format(med.restock_cost) }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8" class="empty-state">All medicines are stocked above their reorder thresholds.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- 4 & 5. Expiry Report & Expired Medicine Report -->
+<section class="overview-grid" style="margin-bottom:22px;">
+    <div class="card" style="margin-bottom:0;">
+        <div class="card-header">
+            <div>
+                <h3>Expiry Report (Expiring Soon)</h3>
+                <p>Expiring within {{ warning_days }} days</p>
+            </div>
+            <div style="display:flex; gap:8px;">
+                <a href="{{ url_for('export_csv', report='expiring') }}" class="btn btn-secondary btn-sm">CSV</a>
+                <a href="{{ url_for('export_pdf', report='expiring') }}" class="btn btn-secondary btn-sm">PDF</a>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Medicine</th>
+                        <th>Batch</th>
+                        <th>Qty</th>
+                        <th>Expiry Date</th>
+                        <th>Days Left</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for med in expiring_soon %}
+                    <tr>
+                        <td><strong>{{ med.name }}</strong></td>
+                        <td>{{ med.batch_number }}</td>
+                        <td>{{ med.quantity }}</td>
+                        <td>{{ med.expiry_date }}</td>
+                        <td><span class="badge badge-warning">{{ med.days_to_expiry }} days</span></td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="empty-state">No medicines expiring within {{ warning_days }} days.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card" style="margin-bottom:0;">
+        <div class="card-header">
+            <div>
+                <h3>Expired Medicine Report</h3>
+                <p>Medicines past their expiry date</p>
+            </div>
+            <div style="display:flex; gap:8px;">
+                <a href="{{ url_for('export_csv', report='expired') }}" class="btn btn-secondary btn-sm">CSV</a>
+                <a href="{{ url_for('export_pdf', report='expired') }}" class="btn btn-secondary btn-sm">PDF</a>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Medicine</th>
+                        <th>Batch</th>
+                        <th>Qty</th>
+                        <th>Expiry Date</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for med in expired %}
+                    <tr>
+                        <td><strong>{{ med.name }}</strong></td>
+                        <td>{{ med.batch_number }}</td>
+                        <td>{{ med.quantity }}</td>
+                        <td>{{ med.expiry_date }}</td>
+                        <td><span class="badge badge-danger">Expired</span></td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="empty-state">No expired medicines found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<!-- 6. Stock Movement Report -->
+<section class="card">
+    <div class="card-header">
+        <div>
+            <h3>Stock Movement Report</h3>
+            <p>Summary of inventory audit events and recent stock changes</p>
+        </div>
+        <a href="{{ url_for('stock_movements') }}" class="btn btn-secondary btn-sm">Full Movement History</a>
+    </div>
+
+    {% if movement_summary %}
+        <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:16px;">
+            {% for row in movement_summary %}
+                <div class="list-item" style="min-width:190px; flex:1;">
+                    <div class="list-item-main">
+                        <strong>{{ row.movement_type }}</strong>
+                        <span>{{ row.entry_count }} events · {{ row.total_units }} units</span>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>Medicine</th>
+                    <th>Batch</th>
+                    <th>Movement Type</th>
+                    <th>Previous</th>
+                    <th>Changed</th>
+                    <th>New</th>
+                    <th>User</th>
+                    <th>Date</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for mov in recent_movements %}
+                <tr>
+                    <td><strong>{{ mov.medicine_name }}</strong></td>
+                    <td>{{ mov.batch_number }}</td>
+                    <td>{{ mov.movement_type }}</td>
+                    <td>{{ mov.previous_quantity }}</td>
+                    <td>{{ mov.quantity_changed }}</td>
+                    <td>{{ mov.new_quantity }}</td>
+                    <td>{{ mov.actor_name }}</td>
+                    <td>{{ mov.created_at }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8" class="empty-state">No stock movements recorded yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- 1b. Complete Inventory Report Table -->
+<section class="card">
+    <div class="card-header">
+        <div>
+            <h3>Total Inventory Report</h3>
+            <p>Complete list of all medicine batches currently in MediStock</p>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>Medicine</th>
+                    <th>Category</th>
+                    <th>Manufacturer</th>
+                    <th>Batch</th>
+                    <th>Qty</th>
+                    <th>Unit Price</th>
+                    <th>Expiry Date</th>
+                    <th>Stock Status</th>
+                    <th>Expiry Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for med in medicines %}
+                <tr>
+                    <td><strong>{{ med.name }}</strong></td>
+                    <td>{{ med.category }}</td>
+                    <td>{{ med.manufacturer or "—" }}</td>
+                    <td>{{ med.batch_number }}</td>
+                    <td>{{ med.quantity }}</td>
+                    <td>₹{{ "%.2f"|format(med.unit_price) }}</td>
+                    <td>{{ med.expiry_date }}</td>
+                    <td><span class="badge {% if med.stock_key == 'out_of_stock' %}badge-danger{% elif med.stock_key == 'low_stock' %}badge-warning{% else %}badge-success{% endif %}">{{ med.stock_status }}</span></td>
+                    <td><span class="badge {% if med.expiry_key == 'expired' %}badge-danger{% elif med.expiry_key == 'expiring_soon' %}badge-warning{% else %}badge-success{% endif %}">{{ med.expiry_status }}</span></td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="9" class="empty-state">No medicines in inventory.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+{% if total_medicines > 0 %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    if (typeof Chart === "undefined") return;
+
+    const catCtx = document.getElementById("reportCategoryChart");
+    if (catCtx) {
+        new Chart(catCtx, {
+            type: "bar",
+            data: {
+                labels: {{ category_labels | tojson }},
+                datasets: [{
+                    label: "Quantity",
+                    data: {{ category_quantities | tojson }},
+                    backgroundColor: "#138A55",
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true } }
+            }
+        });
+    }
+
+    const expCtx = document.getElementById("reportExpiryChart");
+    if (expCtx) {
+        new Chart(expCtx, {
+            type: "doughnut",
+            data: {
+                labels: ["Valid", "Expiring Soon", "Expired"],
+                datasets: [{
+                    data: [{{ safe_stock_count }}, {{ expiring_soon_count }}, {{ expired_count }}],
+                    backgroundColor: ["#138A55", "#D97706", "#DC2626"],
+                    borderWidth: 2,
+                    borderColor: "#FFFFFF"
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: "bottom" } }
+            }
+        });
+    }
+});
+</script>
+{% endif %}
+{% endblock %}

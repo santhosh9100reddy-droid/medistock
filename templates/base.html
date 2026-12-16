@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}MediStock{% endblock %} | Smart Medical Inventory</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+<div class="app-shell">
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <!-- Sidebar (Exact Navigation Structure) -->
+    <aside class="sidebar" id="sidebar">
+        <a href="{{ url_for('dashboard') }}" class="brand">
+            <div class="brand-icon" aria-hidden="true">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+                    <path d="M12 5v14M5 12h14"/>
+                </svg>
+            </div>
+            <div class="brand-text">
+                <h2>MediStock</h2>
+                <span>Smart Medical Inventory</span>
+            </div>
+        </a>
+
+        <p class="menu-label">Main Menu</p>
+        <nav class="nav-menu" aria-label="Main Navigation">
+            <a href="{{ url_for('dashboard') }}" class="nav-link {% if request.endpoint in ['dashboard', 'add_medicine', 'edit_medicine'] %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+                <span>Dashboard</span>
+            </a>
+
+            <a href="{{ url_for('reports') }}" class="nav-link {% if request.endpoint == 'reports' %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+                <span>Reports &amp; Analytics</span>
+            </a>
+
+            <a href="{{ url_for('stock_movements') }}" class="nav-link {% if request.endpoint == 'stock_movements' %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+                <span>Stock Movement History</span>
+            </a>
+
+            <a href="{{ url_for('profile') }}" class="nav-link {% if request.endpoint == 'profile' %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                <span>Profile &amp; Settings</span>
+            </a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <a href="{{ url_for('settings') }}" class="nav-link {% if request.endpoint == 'settings' %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                <span>Settings</span>
+            </a>
+
+            <a href="{{ url_for('profile') }}" class="admin-card" title="Administrator Profile">
+                <div class="avatar">{{ current_user.initials }}</div>
+                <div class="admin-card-info">
+                    <h4>{{ current_user.full_name }}</h4>
+                    <p>@{{ current_user.username }} · Admin</p>
+                </div>
+            </a>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="main-wrapper">
+        <header class="topbar">
+            <div class="topbar-left">
+                <button class="menu-toggle" id="menuToggle" type="button" aria-label="Toggle navigation menu">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+                </button>
+                <div class="topbar-title">
+                    <h1>{% block page_title %}Dashboard{% endblock %}</h1>
+                    <nav class="breadcrumbs" aria-label="Breadcrumb">
+                        <a href="{{ url_for('dashboard') }}">MediStock</a>
+                        <span>/</span>
+                        {% block breadcrumbs %}<span>Dashboard</span>{% endblock %}
+                    </nav>
+                </div>
+            </div>
+
+            <form action="{{ url_for('dashboard') }}" method="GET" class="topbar-search" role="search">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="text" id="globalSearchInput" name="q" value="{{ search_query if search_query is defined else '' }}" placeholder="Quick search medicines..." aria-label="Quick search medicines">
+                <span class="kbd-hint">/</span>
+            </form>
+
+            <div class="topbar-right">
+                {% block topbar_actions %}{% endblock %}
+
+                <div class="notif-wrapper">
+                    <button class="icon-btn" id="notifToggle" type="button" aria-label="Inventory notifications">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                        {% if alert_count > 0 %}
+                            <span class="notif-badge">{{ alert_count }}</span>
+                        {% endif %}
+                    </button>
+
+                    <div class="notif-dropdown" id="notifDropdown">
+                        <div class="notif-header">
+                            <span>Inventory Alerts</span>
+                            <span class="badge {% if alert_count > 0 %}badge-warning{% else %}badge-success{% endif %}">{{ alert_count }} active</span>
+                        </div>
+                        <div class="notif-list">
+                            {% for item in notification_items %}
+                                <a href="{{ url_for('edit_medicine', medicine_id=item.medicine_id) }}" class="notif-item {{ item.type }}">
+                                    <strong>{{ item.title }}</strong>
+                                    <small>{{ item.detail }}</small>
+                                </a>
+                            {% else %}
+                                <div class="notif-empty">All medicines are stocked and valid.</div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <a href="{{ url_for('profile') }}" class="topbar-user" title="View Administrator Profile">
+                    <div class="avatar">{{ current_user.initials }}</div>
+                    <span>{{ current_user.username }}</span>
+                </a>
+
+                <form action="{{ url_for('logout') }}" method="POST" style="margin:0;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-secondary btn-sm">Logout</button>
+                </form>
+            </div>
+        </header>
+
+        <main class="page-content">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="flash-stack">
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ category if category in ['success', 'error', 'danger', 'warning'] else 'success' }}" role="alert">
+                                <span>{{ message }}</span>
+                                <button type="button" class="alert-close" data-dismiss-alert aria-label="Dismiss">&times;</button>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+
+            {% block content %}{% endblock %}
+        </main>
+
+        <footer class="app-footer">
+            <span>MediStock &copy; {{ current_year }} — Smart Medical Inventory Management System</span>
+            <span>SQLite Persistent Storage · Protected Session</span>
+        </footer>
+    </div>
+</div>
+
+<!-- Safe Delete Confirmation Modal -->
+<div class="modal-overlay" id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3 id="deleteModalTitle">Confirm Medicine Deletion</h3>
+            <button type="button" class="modal-close" data-close-modal aria-label="Close">&times;</button>
+        </div>
+        <p class="modal-desc">
+            Are you sure you want to delete <strong id="deleteMedicineName">this medicine</strong>?
+            Your stock movement audit history will be safely preserved.
+        </p>
+        <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+            <form method="POST" id="deleteConfirmForm" action="">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline-danger">Yes, Delete Medicine</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block extra_scripts %}{% endblock %}
+</body>
+</html>

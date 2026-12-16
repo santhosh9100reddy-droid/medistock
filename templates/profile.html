@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block title %}Profile & Settings{% endblock %}
+{% block page_title %}Administrator Profile{% endblock %}
+{% block breadcrumbs %}
+<a href="{{ url_for('dashboard') }}">Dashboard</a>
+<span>/</span>
+<span>Profile &amp; Settings</span>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h2>Administrator Profile</h2>
+        <p>Manage your account details, contact email, and password security.</p>
+    </div>
+    <a href="{{ url_for('settings') }}" class="btn btn-secondary">Inventory Settings</a>
+</div>
+
+<section class="overview-grid">
+    <!-- Profile Information & Editing -->
+    <div class="card" style="margin-bottom:0;">
+        <div class="card-header">
+            <div style="display:flex; align-items:center; gap:12px;">
+                <div class="avatar" style="width:44px; height:44px; font-size:15px;">{{ current_user.initials }}</div>
+                <div>
+                    <h3>Personal Information</h3>
+                    <p>Member since {{ user.created_at or "Active" }}</p>
+                </div>
+            </div>
+        </div>
+
+        <form method="POST" action="{{ url_for('profile') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="form-grid" style="grid-template-columns:1fr;">
+                <div class="form-group">
+                    <label for="full_name">Full Name</label>
+                    <input type="text" id="full_name" name="full_name" value="{{ user.full_name or user.username }}" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="username">Username</label>
+                    <input type="text" id="username" name="username" value="{{ user.username }}" minlength="3" maxlength="30" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="email">Email Address</label>
+                    <input type="email" id="email" name="email" value="{{ user.email }}" required>
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Save Profile Changes</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Password Management -->
+    <div class="card" style="margin-bottom:0;">
+        <div class="card-header">
+            <div>
+                <h3>Change Password</h3>
+                <p>Verify your current password before setting a new one</p>
+            </div>
+        </div>
+
+        <form method="POST" action="{{ url_for('change_password') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="form-grid" style="grid-template-columns:1fr;">
+                <div class="form-group">
+                    <label for="current_password">Current Password</label>
+                    <div class="password-field">
+                        <input type="password" id="current_password" name="current_password" autocomplete="current-password" required>
+                        <button type="button" class="toggle-pw-btn" data-toggle-password="current_password" aria-label="Show password">Show</button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="new_password">New Password</label>
+                    <div class="password-field">
+                        <input type="password" id="new_password" name="new_password" minlength="8" autocomplete="new-password" required>
+                        <button type="button" class="toggle-pw-btn" data-toggle-password="new_password" aria-label="Show password">Show</button>
+                    </div>
+                    <span class="form-help">Minimum 8 characters, including at least one letter and one number.</span>
+                </div>
+
+                <div class="form-group">
+                    <label for="confirm_password">Confirm New Password</label>
+                    <div class="password-field">
+                        <input type="password" id="confirm_password" name="confirm_password" minlength="8" autocomplete="new-password" required>
+                        <button type="button" class="toggle-pw-btn" data-toggle-password="confirm_password" aria-label="Show password">Show</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Update Password</button>
+            </div>
+        </form>
+    </div>
+</section>
+{% endblock %}

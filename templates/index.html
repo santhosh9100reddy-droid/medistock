@@ -1,0 +1,520 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Inventory Dashboard{% endblock %}
+{% block breadcrumbs %}<span>Dashboard</span>{% endblock %}
+
+{% block topbar_actions %}
+<button type="button" id="openImportModalBtn" class="btn btn-secondary btn-sm">Import CSV</button>
+<a href="{{ url_for('add_medicine') }}" class="btn btn-primary btn-sm">+ Add Medicine</a>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h2>Inventory Overview</h2>
+        <p>Click any metric card to filter, click a medicine name for full batch details, or adjust stock inline.</p>
+    </div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <a href="{{ url_for('reports') }}" class="btn btn-secondary">Reports &amp; Exports</a>
+        <a href="{{ url_for('add_medicine') }}" class="btn btn-primary">+ Add Medicine</a>
+    </div>
+</div>
+
+<!-- 5 Clickable KPI Statistics Cards -->
+<section class="stats-grid" aria-label="Inventory Statistics">
+    <a href="{{ url_for('dashboard') }}" class="stat-card stat-card-link {% if not search_query and not category_filter and stock_filter == 'all' and expiry_filter == 'all' %}active-filter{% endif %}">
+        <div class="stat-top">
+            <span class="stat-label">Total Medicines</span>
+            <div class="stat-icon green" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
+            </div>
+        </div>
+        <div class="stat-value" id="statTotalMedicines">{{ total_medicines }}</div>
+        <span class="stat-note">View all inventory records</span>
+    </a>
+
+    <a href="{{ url_for('reports') }}" class="stat-card stat-card-link">
+        <div class="stat-top">
+            <span class="stat-label">Total Stock Units</span>
+            <div class="stat-icon green" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+            </div>
+        </div>
+        <div class="stat-value" id="statTotalUnits">{{ total_stock_units }}</div>
+        <span class="stat-note success">Valuation: ₹{{ "%.2f"|format(total_inventory_value) }}</span>
+    </a>
+
+    <a href="{{ url_for('dashboard', stock_status='low_stock') }}" class="stat-card stat-card-link {% if stock_filter == 'low_stock' %}active-filter{% endif %}">
+        <div class="stat-top">
+            <span class="stat-label">Low Stock Medicines</span>
+            <div class="stat-icon orange" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </div>
+        </div>
+        <div class="stat-value" id="statLowStock">{{ low_stock_count }}</div>
+        <span class="stat-note warning">
+            {% if out_of_stock_count > 0 %}+ {{ out_of_stock_count }} out of stock{% else %}Filter low-stock items{% endif %}
+        </span>
+    </a>
+
+    <a href="{{ url_for('dashboard', expiry_status='expiring_soon') }}" class="stat-card stat-card-link {% if expiry_filter == 'expiring_soon' %}active-filter{% endif %}">
+        <div class="stat-top">
+            <span class="stat-label">Expiring Soon</span>
+            <div class="stat-icon orange" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </div>
+        </div>
+        <div class="stat-value" id="statExpiringSoon">{{ expiring_soon_count }}</div>
+        <span class="stat-note warning">Within next {{ warning_days }} days</span>
+    </a>
+
+    <a href="{{ url_for('dashboard', expiry_status='expired') }}" class="stat-card stat-card-link {% if expiry_filter == 'expired' %}active-filter{% endif %}">
+        <div class="stat-top">
+            <span class="stat-label">Expired Medicines</span>
+            <div class="stat-icon red" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+            </div>
+        </div>
+        <div class="stat-value" id="statExpired">{{ expired_count }}</div>
+        <span class="stat-note danger">Filter expired batches</span>
+    </a>
+</section>
+
+<!-- Inventory Overview Charts -->
+<section class="charts-grid">
+    <div class="card" style="margin-bottom:0;">
+        <div class="card-header">
+            <div>
+                <h3>Category Distribution</h3>
+                <p>Total stock units grouped by medicine category</p>
+            </div>
+        </div>
+        {% if category_labels %}
+            <div class="chart-box">
+                <canvas id="categoryDistributionChart"></canvas>
+            </div>
+        {% else %}
+            <div class="empty-state">Add medicines or import CSV to visualize category distribution.</div>
+        {% endif %}
+    </div>
+
+    <div class="card" style="margin-bottom:0;">
+        <div class="card-header">
+            <div>
+                <h3>Stock Status Distribution</h3>
+                <p>In Stock vs Low Stock vs Out of Stock</p>
+            </div>
+        </div>
+        {% if total_medicines > 0 %}
+            <div class="chart-box">
+                <canvas id="stockDistributionChart"></canvas>
+            </div>
+        {% else %}
+            <div class="empty-state">No inventory records yet to chart stock levels.</div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- Medicine Inventory Table -->
+<section class="card">
+    <div class="card-header">
+        <div>
+            <h3>Medicine Inventory</h3>
+            <p>Showing {{ medicines|length }} of {{ total_filtered }} matching records (click any medicine name for batch details)</p>
+        </div>
+        <div style="display:flex; gap:8px;">
+            <a href="{{ url_for('export_csv', report='inventory') }}" class="btn btn-secondary btn-sm">Export CSV</a>
+            <a href="{{ url_for('export_pdf', report='inventory') }}" class="btn btn-secondary btn-sm">Export PDF</a>
+        </div>
+    </div>
+
+    <form method="GET" action="{{ url_for('dashboard') }}" class="filter-bar">
+        <input
+            type="text"
+            name="q"
+            value="{{ search_query }}"
+            placeholder="Search by medicine name, manufacturer, batch, or shelf..."
+            aria-label="Search medicines"
+        >
+
+        <select name="category" aria-label="Filter by category">
+            <option value="">All Categories</option>
+            {% for cat in available_categories %}
+                <option value="{{ cat }}" {% if category_filter|lower == cat|lower %}selected{% endif %}>{{ cat }}</option>
+            {% endfor %}
+        </select>
+
+        <select name="stock_status" aria-label="Filter by stock status">
+            <option value="all" {% if stock_filter == 'all' %}selected{% endif %}>All Stock Statuses</option>
+            <option value="in_stock" {% if stock_filter == 'in_stock' %}selected{% endif %}>In Stock</option>
+            <option value="low_stock" {% if stock_filter == 'low_stock' %}selected{% endif %}>Low Stock</option>
+            <option value="out_of_stock" {% if stock_filter == 'out_of_stock' %}selected{% endif %}>Out of Stock</option>
+        </select>
+
+        <select name="expiry_status" aria-label="Filter by expiry status">
+            <option value="all" {% if expiry_filter == 'all' %}selected{% endif %}>All Expiry Statuses</option>
+            <option value="valid" {% if expiry_filter == 'valid' %}selected{% endif %}>Valid</option>
+            <option value="expiring_soon" {% if expiry_filter == 'expiring_soon' %}selected{% endif %}>Expiring Soon</option>
+            <option value="expired" {% if expiry_filter == 'expired' %}selected{% endif %}>Expired</option>
+        </select>
+
+        <button type="submit" class="btn btn-primary">Filter</button>
+        {% if search_query or category_filter or stock_filter != 'all' or expiry_filter != 'all' or sort_by != 'updated_at' %}
+            <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Clear Filters</a>
+        {% endif %}
+    </form>
+
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>
+                        <a class="sort-link {% if sort_by == 'name' %}active{% endif %}"
+                           href="{{ url_for('dashboard', q=search_query, category=category_filter, stock_status=stock_filter, expiry_status=expiry_filter, sort='name', dir='desc' if (sort_by == 'name' and sort_dir == 'asc') else 'asc') }}">
+                            Medicine Name {% if sort_by == 'name' %}{{ '▲' if sort_dir == 'asc' else '▼' }}{% endif %}
+                        </a>
+                    </th>
+                    <th>Category</th>
+                    <th>Manufacturer</th>
+                    <th>
+                        <a class="sort-link {% if sort_by == 'quantity' %}active{% endif %}"
+                           href="{{ url_for('dashboard', q=search_query, category=category_filter, stock_status=stock_filter, expiry_status=expiry_filter, sort='quantity', dir='desc' if (sort_by == 'quantity' and sort_dir == 'asc') else 'asc') }}">
+                            Stock Level {% if sort_by == 'quantity' %}{{ '▲' if sort_dir == 'asc' else '▼' }}{% endif %}
+                        </a>
+                    </th>
+                    <th>Reorder</th>
+                    <th>
+                        <a class="sort-link {% if sort_by == 'unit_price' %}active{% endif %}"
+                           href="{{ url_for('dashboard', q=search_query, category=category_filter, stock_status=stock_filter, expiry_status=expiry_filter, sort='unit_price', dir='desc' if (sort_by == 'unit_price' and sort_dir == 'asc') else 'asc') }}">
+                            Unit Price {% if sort_by == 'unit_price' %}{{ '▲' if sort_dir == 'asc' else '▼' }}{% endif %}
+                        </a>
+                    </th>
+                    <th>
+                        <a class="sort-link {% if sort_by == 'expiry_date' %}active{% endif %}"
+                           href="{{ url_for('dashboard', q=search_query, category=category_filter, stock_status=stock_filter, expiry_status=expiry_filter, sort='expiry_date', dir='desc' if (sort_by == 'expiry_date' and sort_dir == 'asc') else 'asc') }}">
+                            Expiry Date {% if sort_by == 'expiry_date' %}{{ '▲' if sort_dir == 'asc' else '▼' }}{% endif %}
+                        </a>
+                    </th>
+                    <th>Stock Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for med in medicines %}
+                <tr>
+                    <td>#{{ med.id }}</td>
+                    <td>
+                        <button
+                            type="button"
+                            class="med-title-btn"
+                            data-detail-url="{{ url_for('get_medicine_detail', medicine_id=med.id) }}"
+                        >{{ med.name }}</button>
+                        <div class="med-sub">
+                            Batch: {{ med.batch_number }}{% if med.storage_location %} · {{ med.storage_location }}{% endif %}
+                        </div>
+                    </td>
+                    <td>{{ med.category }}</td>
+                    <td>{{ med.manufacturer or "—" }}</td>
+                    <td>
+                        <div><strong>{{ med.quantity }}</strong> <span style="color:var(--text-muted); font-size:11px;">{{ med.unit or "Units" }}</span></div>
+                        <div class="stock-meter" aria-hidden="true">
+                            <div class="stock-meter-fill {{ med.stock_badge }}" style="width: {{ med.stock_ratio }}%;"></div>
+                        </div>
+                    </td>
+                    <td>{{ med.reorder_level }}</td>
+                    <td>₹{{ "%.2f"|format(med.unit_price) }}</td>
+                    <td>
+                        <div>{{ med.expiry_date }}</div>
+                        {% if med.expiry_key == 'expired' %}
+                            <span class="badge badge-danger">Expired</span>
+                        {% elif med.expiry_key == 'expiring_soon' %}
+                            <span class="badge badge-warning">In {{ med.days_to_expiry }}d</span>
+                        {% else %}
+                            <span class="badge badge-success">Valid</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if med.stock_key == 'out_of_stock' %}
+                            <span class="badge badge-danger">Out of Stock</span>
+                        {% elif med.stock_key == 'low_stock' %}
+                            <span class="badge badge-warning">Low Stock</span>
+                        {% else %}
+                            <span class="badge badge-success">In Stock</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="action-group">
+                            <button
+                                type="button"
+                                class="btn btn-soft btn-sm"
+                                data-adjust-url="{{ url_for('adjust_stock', medicine_id=med.id) }}"
+                                data-medicine-name="{{ med.name }}"
+                                data-current-qty="{{ med.quantity }} {{ med.unit or 'Units' }}"
+                                data-adjust-default="add"
+                            >Adjust</button>
+                            <a href="{{ url_for('edit_medicine', medicine_id=med.id) }}" class="btn btn-secondary btn-sm">Edit</a>
+                            <button
+                                type="button"
+                                class="btn btn-outline-danger btn-sm"
+                                data-delete-url="{{ url_for('delete_medicine', medicine_id=med.id) }}"
+                                data-medicine-name="{{ med.name }} (Batch: {{ med.batch_number }})"
+                            >Delete</button>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="10" class="empty-state">
+                        No medicine records matched your criteria.
+                        <a href="{{ url_for('add_medicine') }}">Add a medicine</a> or import a CSV file to get started.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if total_pages > 1 %}
+    <div class="pagination">
+        <span>Page {{ page }} of {{ total_pages }} ({{ total_filtered }} total records)</span>
+        <div class="pagination-links">
+            <a class="page-link {% if page <= 1 %}disabled{% endif %}"
+               href="{{ url_for('dashboard', page=page-1, q=search_query, category=category_filter, stock_status=stock_filter, expiry_status=expiry_filter, sort=sort_by, dir=sort_dir) }}">
+                Previous
+            </a>
+            {% for p in range(1, total_pages + 1) %}
+                <a class="page-link {% if p == page %}active{% endif %}"
+                   href="{{ url_for('dashboard', page=p, q=search_query, category=category_filter, stock_status=stock_filter, expiry_status=expiry_filter, sort=sort_by, dir=sort_dir) }}">
+                    {{ p }}
+                </a>
+            {% endfor %}
+            <a class="page-link {% if page >= total_pages %}disabled{% endif %}"
+               href="{{ url_for('dashboard', page=page+1, q=search_query, category=category_filter, stock_status=stock_filter, expiry_status=expiry_filter, sort=sort_by, dir=sort_dir) }}">
+                Next
+            </a>
+        </div>
+    </div>
+    {% endif %}
+</section>
+
+<!-- Low-Stock Overview & Expiry Overview -->
+<section class="overview-grid">
+    <div class="card" style="margin-bottom:0;">
+        <div class="card-header">
+            <div>
+                <h3>Low-Stock &amp; Replenishment Overview</h3>
+                <p>Medicines at or below their configured reorder threshold</p>
+            </div>
+            <span class="badge {% if attention_stock_items %}badge-warning{% else %}badge-success{% endif %}">
+                {{ attention_stock_items|length }} flagged
+            </span>
+        </div>
+
+        {% if attention_stock_items %}
+            <div class="list-stack">
+                {% for med in attention_stock_items[:6] %}
+                <div class="list-item">
+                    <div class="list-item-main">
+                        <strong>{{ med.name }} <small style="color:var(--text-muted); font-weight:500;">({{ med.batch_number }})</small></strong>
+                        <span>Qty: {{ med.quantity }} / Reorder: {{ med.reorder_level }} · Suggested restock: +{{ med.suggested_replenishment }}</span>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <span class="badge {% if med.stock_key == 'out_of_stock' %}badge-danger{% else %}badge-warning{% endif %}">
+                            {{ med.stock_status }}
+                        </span>
+                        <button
+                            type="button"
+                            class="btn btn-soft btn-sm"
+                            data-adjust-url="{{ url_for('adjust_stock', medicine_id=med.id) }}"
+                            data-medicine-name="{{ med.name }}"
+                            data-current-qty="{{ med.quantity }} {{ med.unit or 'Units' }}"
+                            data-adjust-default="add"
+                        >Restock</button>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-state">All medicines are currently above their reorder levels.</div>
+        {% endif %}
+    </div>
+
+    <div class="card" style="margin-bottom:0;">
+        <div class="card-header">
+            <div>
+                <h3>Expiry Tracking Overview</h3>
+                <p>Valid: <strong>{{ valid_count }}</strong> · Expiring Soon: <strong>{{ expiring_soon_count }}</strong> · Expired: <strong>{{ expired_count }}</strong></p>
+            </div>
+        </div>
+
+        {% if expired_items or expiring_soon_items %}
+            <div class="list-stack">
+                {% for med in expired_items[:3] %}
+                <div class="list-item">
+                    <div class="list-item-main">
+                        <strong>{{ med.name }} <small style="color:var(--text-muted); font-weight:500;">({{ med.batch_number }})</small></strong>
+                        <span>Expired on {{ med.expiry_date }} · Qty: {{ med.quantity }}</span>
+                    </div>
+                    <span class="badge badge-danger">Expired</span>
+                </div>
+                {% endfor %}
+
+                {% for med in expiring_soon_items[:4] %}
+                <div class="list-item">
+                    <div class="list-item-main">
+                        <strong>{{ med.name }} <small style="color:var(--text-muted); font-weight:500;">({{ med.batch_number }})</small></strong>
+                        <span>Expires {{ med.expiry_date }} ({{ med.days_to_expiry }} days left) · Qty: {{ med.quantity }}</span>
+                    </div>
+                    <span class="badge badge-warning">Expiring Soon</span>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-state">No expired or soon-to-expire medicines detected.</div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- Quick Stock Adjustment Modal -->
+<div class="modal-overlay" id="adjustModal" role="dialog" aria-modal="true" aria-labelledby="adjustModalTitle">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3 id="adjustModalTitle">Quick Stock Adjustment</h3>
+            <button type="button" class="modal-close" data-close-modal aria-label="Close">&times;</button>
+        </div>
+        <p class="modal-desc">
+            Updating stock for <strong id="adjustMedicineName">Medicine</strong> (Current: <strong id="adjustCurrentQty">0</strong>).
+        </p>
+
+        <div class="segment-tabs" role="tablist">
+            <button type="button" class="segment-tab active" data-adjust-tab="add">+ Restock</button>
+            <button type="button" class="segment-tab" data-adjust-tab="remove">- Dispense</button>
+            <button type="button" class="segment-tab" data-adjust-tab="set">= Set Exact</button>
+        </div>
+
+        <form method="POST" id="adjustStockForm" action="">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action_type" id="adjustActionType" value="add">
+
+            <div class="form-group" style="margin-bottom:12px;">
+                <label for="adjustAmount" id="adjustAmountLabel">Units to Add</label>
+                <input type="number" id="adjustAmount" name="amount" min="0" required placeholder="Enter quantity">
+            </div>
+
+            <div class="form-group">
+                <label for="adjustNotes">Audit Note (Optional)</label>
+                <input type="text" id="adjustNotes" name="notes" placeholder="e.g., Supplier invoice #402 or Dispensed at counter">
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+                <button type="submit" class="btn btn-primary">Update Stock</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Bulk CSV Import Modal -->
+<div class="modal-overlay" id="importModal" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3 id="importModalTitle">Bulk Import Medicines (CSV)</h3>
+            <button type="button" class="modal-close" data-close-modal aria-label="Close">&times;</button>
+        </div>
+        <p class="modal-desc">
+            Upload a UTF-8 CSV file to import multiple medicine batches in a single validated transaction.
+            <a href="{{ url_for('import_template_csv') }}">Download sample CSV template</a>.
+        </p>
+
+        <form method="POST" action="{{ url_for('import_csv') }}" enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label for="csv_file">Select CSV File *</label>
+                <input type="file" id="csv_file" name="csv_file" accept=".csv,text/csv" required>
+                <span class="form-help">Required columns: name, category, batch_number, quantity, expiry_date (YYYY-MM-DD).</span>
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+                <button type="submit" class="btn btn-primary">Upload &amp; Import</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Medicine Detail Slide-Over Drawer -->
+<div class="drawer-overlay" id="detailDrawer" role="dialog" aria-modal="true" aria-labelledby="drawerMedTitle">
+    <div class="drawer-panel">
+        <div class="drawer-header">
+            <div>
+                <h3 id="drawerMedTitle">Medicine Details</h3>
+                <p id="drawerMedSub">Batch information &amp; audit trail</p>
+            </div>
+            <button type="button" class="modal-close" data-close-drawer aria-label="Close drawer">&times;</button>
+        </div>
+
+        <div class="drawer-body" id="drawerBody"></div>
+
+        <div class="drawer-footer">
+            <button type="button" class="btn btn-soft" id="drawerAdjustBtn">Quick Adjust</button>
+            <a href="#" class="btn btn-primary" id="drawerEditLink">Edit Full Record</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+{% if total_medicines > 0 %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    if (typeof Chart === "undefined") return;
+
+    const catCanvas = document.getElementById("categoryDistributionChart");
+    if (catCanvas) {
+        new Chart(catCanvas, {
+            type: "bar",
+            data: {
+                labels: {{ category_labels | tojson }},
+                datasets: [{
+                    label: "Units in Stock",
+                    data: {{ category_quantities | tojson }},
+                    backgroundColor: "#138A55",
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true } }
+            }
+        });
+    }
+
+    const stockCanvas = document.getElementById("stockDistributionChart");
+    if (stockCanvas) {
+        new Chart(stockCanvas, {
+            type: "doughnut",
+            data: {
+                labels: ["In Stock", "Low Stock", "Out of Stock"],
+                datasets: [{
+                    data: {{ stock_dist_counts | tojson }},
+                    backgroundColor: ["#138A55", "#D97706", "#DC2626"],
+                    borderWidth: 2,
+                    borderColor: "#FFFFFF"
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: "bottom" } }
+            }
+        });
+    }
+});
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,145 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  MediStock - Smart Medical Inventory Management System
+  100% AWS Free-Tier Compatible Serverless & Storage Stack (DynamoDB, S3, SNS, Lambda, EventBridge, CloudWatch)
+
+Parameters:
+  NotificationEmail:
+    Type: String
+    Description: Email address subscribed to Amazon SNS low-stock and expiry alerts
+    Default: admin@example.com
+  BackupRetentionDays:
+    Type: Number
+    Default: 30
+
+Resources:
+  # 1. Amazon DynamoDB Tables (Provisioned 5 RCU/5 WCU within AWS Free Tier)
+  UsersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: medistock_users
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      ProvisionedThroughput:
+        ReadCapacityUnits: 5
+        WriteCapacityUnits: 5
+
+  MedicinesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: medistock_medicines
+      AttributeDefinitions:
+        - AttributeName: user_id
+          AttributeType: S
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: user_id
+          KeyType: HASH
+        - AttributeName: id
+          KeyType: RANGE
+      ProvisionedThroughput:
+        ReadCapacityUnits: 5
+        WriteCapacityUnits: 5
+
+  StockMovementsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: medistock_stock_movements
+      AttributeDefinitions:
+        - AttributeName: user_id
+          AttributeType: S
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: user_id
+          KeyType: HASH
+        - AttributeName: id
+          KeyType: RANGE
+      ProvisionedThroughput:
+        ReadCapacityUnits: 5
+        WriteCapacityUnits: 5
+
+  # 2. Amazon S3 Bucket for Encrypted CSV/PDF Reports & JSON Backups (Free Tier 5 GB)
+  MediStockBackupBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireOldBackups
+            Status: Enabled
+            ExpirationInDays: !Ref BackupRetentionDays
+
+  # 3. Amazon SNS Topic & Email Subscription (Free Tier 1,000 emails/month)
+  MediStockAlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: medistock-inventory-alerts
+      Subscription:
+        - Protocol: email
+          Endpoint: !Ref NotificationEmail
+
+  # 4. AWS Lambda + Amazon EventBridge Daily Expiry/Low-Stock Scanner (Free Tier 1M reqs/month)
+  ExpiryMonitorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: medistock-expiry-monitor
+      CodeUri: .
+      Handler: lambda_expiry_monitor.lambda_handler
+      Runtime: python3.12
+      Timeout: 30
+      MemorySize: 128
+      Environment:
+        Variables:
+          DYNAMODB_USERS_TABLE: !Ref UsersTable
+          DYNAMODB_MEDICINES_TABLE: !Ref MedicinesTable
+          SNS_TOPIC_ARN: !Ref MediStockAlertsTopic
+          S3_BACKUP_BUCKET: !Ref MediStockBackupBucket
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref UsersTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref MedicinesTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt MediStockAlertsTopic.TopicName
+        - S3WritePolicy:
+            BucketName: !Ref MediStockBackupBucket
+      Events:
+        DailyInventoryCheck:
+          Type: Schedule
+          Properties:
+            Schedule: rate(1 day)
+            Description: Daily MediStock low-stock and expiry alert check
+
+  # 5. Amazon CloudWatch Log Group for Flask App on EC2 (Free Tier 5 GB ingestion)
+  AppLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/medistock/application
+      RetentionInDays: 14
+
+Outputs:
+  BackupBucketName:
+    Value: !Ref MediStockBackupBucket
+  AlertsTopicArn:
+    Value: !Ref MediStockAlertsTopic
+  UsersTableName:
+    Value: !Ref UsersTable
+  MedicinesTableName:
+    Value: !Ref MedicinesTable
+  StockMovementsTableName:
+    Value: !Ref StockMovementsTable

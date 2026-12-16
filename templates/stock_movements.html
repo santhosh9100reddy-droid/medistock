@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+
+{% block title %}Stock Movement History{% endblock %}
+{% block page_title %}Stock Movement History{% endblock %}
+{% block breadcrumbs %}
+<a href="{{ url_for('dashboard') }}">Dashboard</a>
+<span>/</span>
+<span>Stock Movement History</span>
+{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('export_movements_csv', q=search_query, movement_type=movement_type) }}" class="btn btn-secondary btn-sm">Export CSV</a>
+<a href="{{ url_for('export_movements_pdf', q=search_query, movement_type=movement_type) }}" class="btn btn-primary btn-sm">Export PDF</a>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h2>Stock Movement Audit Trail</h2>
+        <p>Chronological log of stock additions, reductions, adjustments, and deletions.</p>
+    </div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <a href="{{ url_for('export_movements_csv', q=search_query, movement_type=movement_type) }}" class="btn btn-secondary">Export CSV</a>
+        <a href="{{ url_for('export_movements_pdf', q=search_query, movement_type=movement_type) }}" class="btn btn-primary">Export PDF</a>
+    </div>
+</div>
+
+<section class="card">
+    <form method="GET" action="{{ url_for('stock_movements') }}" class="filter-bar">
+        <input
+            type="text"
+            name="q"
+            value="{{ search_query }}"
+            placeholder="Search by medicine name, batch number, or notes..."
+            aria-label="Search stock movements"
+        >
+
+        <select name="movement_type" aria-label="Filter by movement type">
+            <option value="">All Movement Types</option>
+            {% for mtype in movement_types %}
+                <option value="{{ mtype }}" {% if movement_type == mtype %}selected{% endif %}>{{ mtype }}</option>
+            {% endfor %}
+        </select>
+
+        <button type="submit" class="btn btn-primary">Filter</button>
+        {% if search_query or movement_type %}
+            <a href="{{ url_for('stock_movements') }}" class="btn btn-secondary">Clear Filters</a>
+        {% endif %}
+    </form>
+
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>Date &amp; Time</th>
+                    <th>Medicine</th>
+                    <th>Batch</th>
+                    <th>Movement Type</th>
+                    <th>Previous Qty</th>
+                    <th>Qty Changed</th>
+                    <th>New Qty</th>
+                    <th>Performed By</th>
+                    <th>Notes</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for mov in movements %}
+                <tr>
+                    <td>{{ mov.created_at }}</td>
+                    <td><strong>{{ mov.medicine_name }}</strong></td>
+                    <td>{{ mov.batch_number }}</td>
+                    <td>
+                        {% if mov.movement_type in ['Initial Stock', 'Stock Added'] %}
+                            <span class="badge badge-success">{{ mov.movement_type }}</span>
+                        {% elif mov.movement_type == 'Stock Removed' %}
+                            <span class="badge badge-danger">{{ mov.movement_type }}</span>
+                        {% else %}
+                            <span class="badge badge-warning">{{ mov.movement_type }}</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ mov.previous_quantity }}</td>
+                    <td><strong>{{ mov.quantity_changed }}</strong></td>
+                    <td>{{ mov.new_quantity }}</td>
+                    <td>{{ mov.actor_name }}</td>
+                    <td>{{ mov.notes or "—" }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="9" class="empty-state">No stock movements recorded yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if total_pages > 1 %}
+    <div class="pagination">
+        <span>Page {{ page }} of {{ total_pages }} ({{ total_items }} total records)</span>
+        <div class="pagination-links">
+            <a class="page-link {% if page <= 1 %}disabled{% endif %}"
+               href="{{ url_for('stock_movements', page=page-1, q=search_query, movement_type=movement_type) }}">
+                Previous
+            </a>
+            {% for p in range(1, total_pages + 1) %}
+                <a class="page-link {% if p == page %}active{% endif %}"
+                   href="{{ url_for('stock_movements', page=p, q=search_query, movement_type=movement_type) }}">
+                    {{ p }}
+                </a>
+            {% endfor %}
+            <a class="page-link {% if page >= total_pages %}disabled{% endif %}"
+               href="{{ url_for('stock_movements', page=page+1, q=search_query, movement_type=movement_type) }}">
+                Next
+            </a>
+        </div>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}
